@@ -44,9 +44,22 @@
     window.addEventListener('hashchange',()=>location.reload(),{once:true});
     return;
   }
-  document.open();
-  document.write(html);
-  document.close();
+  if(document.readyState==='loading'){
+    await new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
+  }
+  // Replace the loader, including its styles, before running the trip's inline scripts.
+  const trip=new DOMParser().parseFromString(html,'text/html');
+  const scripts=Array.from(trip.scripts);
+  for(const script of scripts) script.remove();
+  for(const meta of document.querySelectorAll('meta[name=robots],meta[name=referrer]')){
+    trip.head.append(meta.cloneNode(true));
+  }
+  document.replaceChild(document.importNode(trip.documentElement,true),document.documentElement);
+  for(const source of scripts){
+    const script=document.createElement('script');
+    script.textContent=source.textContent;
+    document.body.append(script);
+  }
   // Keep the share link intact when navigating between days.
   document.addEventListener('click',event=>{
     const a=event.target.closest('#strip a[data-d]');
